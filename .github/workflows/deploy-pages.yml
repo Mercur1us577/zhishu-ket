@@ -23,13 +23,13 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
-      - name: Build static site with 1,200 UK English MP3s
+      - name: Build static PWA site with 1,200 UK English MP3s
         run: |
           mkdir -p _site/audio
-          cp index.html _site/index.html
+          cp index.html manifest.json sw.js icon-192.png icon-512.png _site/
           unzip -q audio.zip -d _site/audio
           touch _site/.nojekyll
-          ls -la _site/index.html
+          ls -la _site/
           ls _site/audio | wc -l
       - name: Setup Pages
         uses: actions/configure-pages@v5
