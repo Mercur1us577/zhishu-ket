@@ -1127,7 +1127,7 @@
           <!-- 72 小时自动过期体验链接生成器 -->
           <div class="bg-amberwarm-light/55 rounded-2xl p-4 border border-amberwarm/40">
             <h4 class="text-xs sm:text-sm font-black text-amberwarm-dark mb-1">⏳ 72 小时限时体验链接生成器（到期自动锁定）</h4>
-            <p class="text-[11px] text-muted mb-3">发给新咨询家长：点开免密畅享当前全部关卡体验，<strong>满 72 小时自动过期锁屏</strong>并引导联系霜霜老师开通正式版。</p>
+            <p class="text-[11px] text-muted mb-3">发给新咨询家长：点开免密体验<strong>前 50 词（Level 1–3 精选体验，第 4～30 关保持锁定）</strong>，<strong>满 72 小时自动过期锁屏</strong>并引导联系霜霜老师开通正式 VIP。</p>
             <div class="flex flex-wrap sm:flex-nowrap gap-2">
               <input id="trial72-student-name" type="text" placeholder="选填孩子昵称（留空也可通用）"
                 class="flex-1 px-3.5 py-2.5 rounded-xl border border-amberwarm/40 bg-white text-xs font-bold outline-none focus:border-amberwarm-dark" />
@@ -2566,15 +2566,35 @@
     // =========================================================================
     // 9. 闯关刷题核心逻辑（断点续刷 + 防误触选项 + 悬浮操作栏）
     // =========================================================================
+    function isLevelLockedForCurrentTier(levelNum) {
+      if (state.accessTier === 'vip') return false;
+      if (state.accessTier === 'trial72') return levelNum > 3;
+      return levelNum > 1;
+    }
+
+    function getPlayableQuestionsForLevel(levelNum) {
+      if (isLevelLockedForCurrentTier(levelNum)) return [];
+      const qs = allQuestions.filter(q => q.level === levelNum);
+      // 72小时限时体验严格限制为前 50 词：Level 1 (20) + Level 2 (20) + Level 3 前 10 词
+      if (state.accessTier === 'trial72' && levelNum === 3) {
+        return qs.slice(0, 10);
+      }
+      return qs;
+    }
+
     function startLevelSession(levelNum, switchToTab = true, resumeSaved = true) {
-      if (state.accessTier === 'trial' && levelNum > 1) {
-        showToast('体验账号仅开放 Level 1，联系霜霜老师升级 VIP 即可解锁全部关卡！', '🔒');
+      if (isLevelLockedForCurrentTier(levelNum)) {
+        const msg = state.accessTier === 'trial72'
+          ? '72 小时限时体验开放前 50 词（Level 1–3），联系霜霜老师开通 VIP 解锁全部 30 关！'
+          : '体验账号仅开放 Level 1，联系霜霜老师升级 VIP 即可解锁全部关卡！';
+        showToast(msg, '🔒');
+        openUpgradeModal('code');
         return;
       }
       isRetryMode = false;
       state.currentLevel = levelNum;
 
-      const levelQuestions = allQuestions.filter(q => q.level === levelNum);
+      const levelQuestions = getPlayableQuestionsForLevel(levelNum);
       sessionQueue = levelQuestions.length > 0 ? [...levelQuestions] : allQuestions.slice(0, 20);
 
       const savedIdx = state.levelProgress[levelNum] || 0;
@@ -2925,11 +2945,15 @@
     // 11. 关卡词汇速览 · 翻翻闪卡（支持触控左右滑动）
     // =========================================================================
     function openFlashcardModal(levelNum = state.currentLevel) {
-      if (state.accessTier === 'trial' && levelNum > 1) {
-        showToast('体验账号仅开放 Level 1 词卡预习！', '🔒');
+      if (isLevelLockedForCurrentTier(levelNum)) {
+        const msg = state.accessTier === 'trial72'
+          ? '72 小时限时体验仅开放前 50 词词卡预习，升级 VIP 解锁全部 600 词！'
+          : '体验账号仅开放 Level 1 词卡预习！';
+        showToast(msg, '🔒');
+        openUpgradeModal('code');
         return;
       }
-      const qs = allQuestions.filter(q => q.level === levelNum);
+      const qs = getPlayableQuestionsForLevel(levelNum);
       if (qs.length === 0) {
         showToast('该关卡题库尚未导入', '🔒');
         return;
@@ -3055,14 +3079,15 @@
 
       levelsToRender.forEach(lvl => {
         const meta = getLevelMeta(lvl);
-        const lvlQs = allQuestions.filter(q => q.level === lvl);
-        const hasQuestions = lvlQs.length > 0;
-        const isTrialBlocked = state.accessTier === 'trial' && lvl > 1;
+        const rawLvlQs = allQuestions.filter(q => q.level === lvl);
+        const hasQuestions = rawLvlQs.length > 0;
+        const isTrialBlocked = isLevelLockedForCurrentTier(lvl);
+        const lvlQs = isTrialBlocked ? rawLvlQs : getPlayableQuestionsForLevel(lvl);
         const isUnlocked = hasQuestions && !isTrialBlocked;
         const masteredInLvl = lvlQs.filter(q => state.masteredIds.includes(q.id)).length;
         const savedIdx = state.levelProgress[lvl] || 0;
         const isCurrent = state.currentLevel === lvl && isUnlocked;
-        const isDone = hasQuestions && masteredInLvl === lvlQs.length;
+        const isDone = isUnlocked && lvlQs.length > 0 && masteredInLvl === lvlQs.length;
 
         const card = document.createElement('div');
         if (isUnlocked) {
@@ -3108,7 +3133,7 @@
             <h4 class="text-sm font-black text-ink">${meta.cn}</h4>
             <p class="text-[11px] text-muted mt-0.5 truncate">${meta.title}</p>
             <div class="mt-3 pt-2.5 border-t border-amberwarm/25 text-[11px] font-extrabold text-forest flex items-center justify-between">
-              <span>体验营限第 1 关 · 联系霜霜老师解锁全 75 关</span>
+              <span>${state.accessTier === 'trial72' ? '72h 体验限前 50 词 · 升级 VIP 解锁全部 30 关' : '体验营限第 1 关 · 联系霜霜老师解锁全 30 关'}</span>
               <span>去解锁 →</span>
             </div>
           `;
