@@ -14,7 +14,7 @@
     (function () {
       try {
         var qs = window.location.search || '';
-        if (/[?&](vip|c|trial72)=/i.test(qs)) {
+        if (/[?&](k|vip|c|trial72)=/i.test(qs)) {
           var ua = navigator.userAgent || '';
           var isIOS = /iP(hone|ad|od)/i.test(ua) || (/Macintosh/i.test(ua) && navigator.maxTouchPoints > 1);
           var linkEl = document.getElementById('pwa-manifest-link');
@@ -1139,48 +1139,101 @@
           </button>
         </div>
 
-        <!-- 子面板 1：准入审批与直通链接 -->
+        <!-- 子面板 1：云端一人一码发卡 + 实时学员总控台 -->
         <div id="t-panel-access" class="space-y-4">
-          <div class="bg-forest-light/60 rounded-2xl p-4 border border-sprout/25">
-            <h4 class="text-xs sm:text-sm font-black text-forest mb-1">🔗 在读学员免密直通链接生成器</h4>
-            <p class="text-[11px] text-muted mb-3">输入在读学员英文名，生成专属直通链接发到微信群，学员点开<strong>无需输入密码直接进入</strong>并自动绑定名字。</p>
-            <div class="flex flex-wrap sm:flex-nowrap gap-2">
-              <input id="vip-student-name" type="text" placeholder="输入在读学员姓名（如 Koyo / WLL）" value="Koyo"
-                class="flex-1 px-3.5 py-2.5 rounded-xl border border-sprout/30 bg-white text-xs font-bold outline-none focus:border-forest" />
-              <button onclick="generateVipLink()" class="px-4 py-2.5 rounded-xl bg-forest hover:bg-forest-hover text-white text-xs font-black shrink-0">
-                ⚡ 生成并复制直通链接
+          <!-- 云端发卡器（支持 72h / 7天 / 30天 / 永久 & 严格限绑设备数 & 多课程预留） -->
+          <div class="bg-forest-light/65 rounded-2xl p-4 border border-sprout/30 space-y-3">
+            <div class="flex items-center justify-between gap-2">
+              <h4 class="text-xs sm:text-sm font-black text-forest">🔐 云端「一人一码」防转发发卡器</h4>
+              <span class="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-white text-sprout border border-sprout/25">Supabase 实时校验</span>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <div>
+                <label class="block text-[11px] font-extrabold text-ink/80 mb-1">学员姓名 / 英文名</label>
+                <input id="cloud-card-student" type="text" placeholder="如：Koyo / 乐乐"
+                  class="w-full px-3 py-2 rounded-xl border border-sprout/30 bg-white text-xs font-bold outline-none focus:border-forest" />
+              </div>
+              <div>
+                <label class="block text-[11px] font-extrabold text-ink/80 mb-1">家长备注（选填）</label>
+                <input id="cloud-card-note" type="text" placeholder="如：微信小王妈妈 / 周末班"
+                  class="w-full px-3 py-2 rounded-xl border border-sprout/30 bg-white text-xs font-bold outline-none focus:border-forest" />
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <div>
+                <label class="block text-[11px] font-extrabold text-ink/80 mb-1">权限与有效期（首次打开开始计时）</label>
+                <select id="cloud-card-preset" class="w-full px-3 py-2 rounded-xl border border-sprout/30 bg-white text-xs font-extrabold text-forest outline-none focus:border-forest">
+                  <option value="trial72:72">⏳ 72 小时体验卡（限前 50 词）</option>
+                  <option value="trial72:168">📅 7 天体验卡（限前 50 词）</option>
+                  <option value="vip:720">🔥 30 天打卡营 VIP（全 600 词）</option>
+                  <option value="vip:0" selected>👑 永久 VIP 会员（全 600 词）</option>
+                </select>
+              </div>
+              <div>
+                <label class="block text-[11px] font-extrabold text-ink/80 mb-1">防转发设备上限</label>
+                <select id="cloud-card-maxdev" class="w-full px-3 py-2 rounded-xl border border-sprout/30 bg-white text-xs font-extrabold text-ink outline-none focus:border-forest">
+                  <option value="1" selected>🔒 仅限 1 台设备（最严防转发）</option>
+                  <option value="2">📱 最多 2 台设备（手机 + 平板）</option>
+                  <option value="3">👨‍👩‍👧 最多 3 台设备（家庭多端）</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
+              <div class="flex flex-wrap items-center gap-1.5 text-[11px] font-bold text-ink/80">
+                <span class="text-muted">授权课程：</span>
+                <label class="inline-flex items-center gap-1 bg-white px-2 py-1 rounded-lg border border-sprout/30 cursor-pointer"><input type="checkbox" class="cloud-course-cb" value="KET" checked /> KET</label>
+                <label class="inline-flex items-center gap-1 bg-white px-2 py-1 rounded-lg border border-gray-200 cursor-pointer"><input type="checkbox" class="cloud-course-cb" value="PET" /> PET</label>
+                <label class="inline-flex items-center gap-1 bg-white px-2 py-1 rounded-lg border border-gray-200 cursor-pointer"><input type="checkbox" class="cloud-course-cb" value="FCE" /> FCE</label>
+                <label class="inline-flex items-center gap-1 bg-white px-2 py-1 rounded-lg border border-gray-200 cursor-pointer"><input type="checkbox" class="cloud-course-cb" value="OD1" /> OD1</label>
+                <label class="inline-flex items-center gap-1 bg-white px-2 py-1 rounded-lg border border-gray-200 cursor-pointer"><input type="checkbox" class="cloud-course-cb" value="OD2" /> OD2</label>
+              </div>
+              <button id="btn-create-cloud-card" onclick="createCloudCard()" class="w-full sm:w-auto px-4 py-2.5 rounded-xl bg-forest hover:bg-forest-hover text-white text-xs font-black shadow-sm active:scale-95 transition-all">
+                ⚡ 生成防转发专属链接并复制
               </button>
             </div>
-            <div id="generated-vip-url-box" class="hidden mt-2.5 bg-white rounded-xl p-2.5 border border-sprout/20 flex items-center justify-between gap-2">
-              <code id="generated-vip-url" class="text-[11px] text-forest font-mono truncate"></code>
-              <span class="text-[10px] font-extrabold text-sprout shrink-0">已复制！</span>
+
+            <div id="generated-cloud-card-box" class="hidden bg-white rounded-xl p-3 border border-sprout/30 space-y-1.5">
+              <div class="flex items-center justify-between gap-2">
+                <span class="text-[11px] font-black text-forest">✅ 已生成并复制发家长话术 · 卡密：<code id="generated-cloud-code" class="bg-sprout-light px-1.5 py-0.5 rounded font-mono"></code></span>
+                <button onclick="copyLastGeneratedCloudUrl()" class="text-[11px] font-black text-forest underline shrink-0">仅复制纯链接</button>
+              </div>
+              <code id="generated-cloud-url" class="block text-[11px] text-muted font-mono truncate"></code>
             </div>
           </div>
 
-          <!-- 72 小时自动过期体验链接生成器 -->
-          <div class="bg-amberwarm-light/55 rounded-2xl p-4 border border-amberwarm/40">
-            <h4 class="text-xs sm:text-sm font-black text-amberwarm-dark mb-1">⏳ 72 小时限时体验链接生成器（到期自动锁定）</h4>
-            <p class="text-[11px] text-muted mb-3">发给新咨询家长：点开免密体验<strong>前 50 词（Level 1–3 精选体验，第 4～30 关保持锁定）</strong>，<strong>满 72 小时自动过期锁屏</strong>并引导联系霜霜老师开通正式 VIP。</p>
-            <div class="flex flex-wrap sm:flex-nowrap gap-2">
-              <input id="trial72-student-name" type="text" placeholder="选填孩子昵称（留空也可通用）"
-                class="flex-1 px-3.5 py-2.5 rounded-xl border border-amberwarm/40 bg-white text-xs font-bold outline-none focus:border-amberwarm-dark" />
-              <button onclick="generate72hTrialLink()" class="px-4 py-2.5 rounded-xl bg-amberwarm hover:bg-amberwarm-dark text-white text-xs font-black shrink-0">
-                ⚡ 生成 72h 体验链接
+          <!-- 云端学员与卡密实时管理总表 -->
+          <div class="space-y-2.5">
+            <div class="grid grid-cols-3 gap-2">
+              <div class="bg-ivory rounded-2xl p-2.5 text-center border border-gray-200/70">
+                <div class="text-[10px] font-bold text-muted">累计发卡</div>
+                <div id="cloud-stat-total" class="text-base font-black text-forest mt-0.5">-</div>
+              </div>
+              <div class="bg-forest-light/60 rounded-2xl p-2.5 text-center border border-sprout/20">
+                <div class="text-[10px] font-bold text-sprout">已激活设备</div>
+                <div id="cloud-stat-active" class="text-base font-black text-forest mt-0.5">-</div>
+              </div>
+              <div class="bg-amberwarm-light/60 rounded-2xl p-2.5 text-center border border-amberwarm/30">
+                <div class="text-[10px] font-bold text-amberwarm-dark">永久 VIP 卡</div>
+                <div id="cloud-stat-vip" class="text-base font-black text-amberwarm-dark mt-0.5">-</div>
+              </div>
+            </div>
+
+            <div class="flex items-center gap-2">
+              <input id="cloud-search-input" type="text" oninput="renderCloudCardsList()" placeholder="🔍 搜索学员姓名、家长备注或卡密..."
+                class="flex-1 px-3 py-2 rounded-xl border border-gray-200 bg-ivory/60 text-xs font-bold outline-none focus:border-forest" />
+              <button onclick="loadCloudCards(true)" class="px-3 py-2 rounded-xl bg-forest-light hover:bg-sprout-light text-forest text-xs font-black shrink-0">
+                🔄 刷新云端
+              </button>
+              <button onclick="promptChangeAdminPin()" class="px-3 py-2 rounded-xl bg-ivory hover:bg-gray-200 text-muted text-xs font-extrabold shrink-0">
+                🔑 改密码
               </button>
             </div>
-            <div id="generated-trial72-box" class="hidden mt-2.5 bg-white rounded-xl p-2.5 border border-amberwarm/30 flex items-center justify-between gap-2">
-              <code id="generated-trial72-url" class="text-[11px] text-amberwarm-dark font-mono truncate"></code>
-              <span class="text-[10px] font-extrabold text-amberwarm-dark shrink-0">已复制！</span>
-            </div>
-          </div>
 
-          <div>
-            <div class="flex items-center justify-between mb-2">
-              <h4 class="text-xs sm:text-sm font-black text-ink">📋 外部学员准入申请队列</h4>
-              <span class="text-[11px] text-muted">通用在读口令：<strong class="text-forest font-mono">ZS2026</strong></span>
-            </div>
-            <div id="approval-queue-list" class="space-y-2.5 max-h-[38vh] overflow-y-auto pr-1">
-              <!-- 动态渲染 -->
+            <div id="cloud-cards-list" class="space-y-2.5 max-h-[40vh] overflow-y-auto pr-1">
+              <p class="text-xs text-muted text-center py-6 bg-ivory rounded-2xl">正在从云端加载学员与发卡记录...</p>
             </div>
           </div>
         </div>
@@ -1369,12 +1422,14 @@
         isAuthorized: true,
         accessTier: "trial",
         trialExpiresAt: 0,
+        cloudCode: "",
+        cloudVerified: false,
+        cloudCourses: ["KET"],
+        cloudMaxDevices: 1,
+        cloudBlockReason: "",
+        cloudBlockMsg: "",
         accessRequests: JSON.parse(JSON.stringify(INITIAL_ACCESS_REQUESTS)),
-        approvedPasscodes: {
-          "ZS2026": { tier: "vip", name: "" },
-          "ZHISHU88": { tier: "vip", name: "" },
-          "TRIAL01": { tier: "trial", name: "体验学员" }
-        }
+        approvedPasscodes: {}
       };
     }
 
@@ -1431,20 +1486,23 @@
         console.warn("Storage load skipped", e);
       }
 
-      // 解析 URL 免密直通参数（支持 VIP 永久直通 & 72小时防篡改限时体验链接）
+      // 解析 URL 参数：优先云端一人一码 (?k=ZS-XXXXXX)，同时兼容旧版 72h 混淆链接
       try {
         const params = new URLSearchParams(window.location.search);
-        const vipParam = (params.get('vip') || params.get('invite') || '').trim().toUpperCase();
+        const cloudKeyParam = (params.get('k') || params.get('code') || '').trim().toUpperCase();
         const codeParam = (params.get('c') || '').trim().toUpperCase();
-        const trial72Param = params.get('trial72');
-        const sigParam = (params.get('sig') || '').trim().toUpperCase();
         const studentParam = params.get('student');
-        const offlineRec = verifyOfflinePasscode(vipParam);
 
-        if (vipParam === 'ZS2026' || vipParam === 'ZS_VIP' || state.approvedPasscodes[vipParam] || offlineRec) {
-          state.isAuthorized = true;
-          state.accessTier = (state.approvedPasscodes[vipParam]?.tier) || (offlineRec?.tier) || 'vip';
-          state.trialExpiresAt = 0;
+        if (cloudKeyParam) {
+          // 切换到新云端卡密前先重置云端拦截标记，由 bootstrapCloudAuth() 联网核验设备绑定
+          if (state.cloudCode !== cloudKeyParam) {
+            state.cloudCode = cloudKeyParam;
+            state.cloudVerified = false;
+            state.cloudBlockReason = '';
+            state.cloudBlockMsg = '';
+            state.accessTier = 'trial';
+            state.trialExpiresAt = 0;
+          }
           if (studentParam) {
             state.studentName = decodeURIComponent(studentParam);
           }
@@ -1465,30 +1523,13 @@
             state.isAuthorized = false;
             saveState();
           }
-        } else if (trial72Param) {
-          const expSec = Number(trial72Param);
-          const validSig = expSec > 0 && signTrialExpiry(expSec) === sigParam;
-          if (validSig) {
-            state.accessTier = 'trial72';
-            state.trialExpiresAt = expSec * 1000;
-            if (studentParam) {
-              state.studentName = decodeURIComponent(studentParam);
-            }
-            state.isAuthorized = Date.now() < state.trialExpiresAt;
-            saveState();
-          } else {
-            state.accessTier = 'trial72';
-            state.trialExpiresAt = 1;
-            state.isAuthorized = false;
-            saveState();
-          }
         }
       } catch (e) {
         console.warn("URL param check skipped", e);
       }
 
-      // 校验已激活的 72 小时体验是否已过期
-      if (state.accessTier === 'trial72' && state.trialExpiresAt > 0 && Date.now() >= state.trialExpiresAt) {
+      // 校验已激活的限时体验/云端卡是否已过期
+      if (state.trialExpiresAt > 0 && Date.now() >= state.trialExpiresAt) {
         state.isAuthorized = false;
         saveState();
       }
@@ -1564,8 +1605,160 @@
     }
 
     // =========================================================================
-    // 6. 初始化、键盘快捷键与双轨门禁控制
+    // 6. 初始化、Supabase 云端一人一码防转发引擎 & 门禁控制
     // =========================================================================
+    const SUPABASE_URL = 'https://bivqyctdmpgesyminkas.supabase.co';
+    const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImJpdnF5Y3RkbXBnZXN5bWlua2FzIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTg2MjYzNjgsImV4cCI6MjExNDIwMjM2OH0.sShahSVGbiOLLzxNd-s454VShwtbRxUm-GiuFu8pBVY';
+    const DEVICE_UID_KEY = 'zhishu_device_uid_v1';
+    let currentAdminPin = '';
+    let cloudCardsCache = [];
+    let lastGeneratedCloudUrl = '';
+    let progressSyncTimer = null;
+
+    function getOrCreateDeviceId() {
+      try {
+        let id = localStorage.getItem(DEVICE_UID_KEY);
+        if (!id) {
+          const rnd = Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
+          id = 'dev_' + rnd;
+          localStorage.setItem(DEVICE_UID_KEY, id);
+        }
+        return id;
+      } catch (e) {
+        return 'dev_mem_' + Math.random().toString(36).slice(2, 10);
+      }
+    }
+
+    function getDeviceLabel() {
+      const ua = navigator.userAgent || '';
+      const isStandalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+      let os = '电脑';
+      if (/iPhone/i.test(ua)) os = 'iPhone';
+      else if (/iPad/i.test(ua) || (/Macintosh/i.test(ua) && navigator.maxTouchPoints > 1)) os = 'iPad';
+      else if (/Android/i.test(ua)) os = /Mobile/i.test(ua) ? '安卓手机' : '安卓平板';
+      return isStandalone ? `${os} 桌面App` : `${os} 浏览器`;
+    }
+
+    async function callSupabaseRpc(fnName, payload) {
+      const resp = await fetch(`${SUPABASE_URL}/rest/v1/rpc/${fnName}`, {
+        method: 'POST',
+        headers: {
+          'apikey': SUPABASE_ANON_KEY,
+          'Authorization': `Bearer ${SUPABASE_ANON_KEY}`,
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify(payload || {})
+      });
+      if (!resp.ok) {
+        throw new Error(`HTTP ${resp.status}`);
+      }
+      return await resp.json();
+    }
+
+    async function verifyCloudCard(code, isSilentBoot = false) {
+      const cleanCode = (code || '').trim().toUpperCase();
+      if (!cleanCode) return { ok: false, reason: 'EMPTY' };
+
+      const deviceId = getOrCreateDeviceId();
+      const deviceLabel = getDeviceLabel();
+
+      // 飞行模式 / 离线状态：仅放行本机曾经联网验证过的有效卡密
+      if (!navigator.onLine) {
+        if (state.cloudCode === cleanCode && state.cloudVerified) {
+          if (state.trialExpiresAt > 0 && Date.now() >= state.trialExpiresAt) {
+            state.isAuthorized = false;
+            state.cloudBlockReason = 'EXPIRED';
+            state.cloudBlockMsg = '该限时卡密已到期，请联系霜霜老师续费或升级永久 VIP！';
+            saveState();
+            checkAccessGate();
+            return { ok: false, reason: 'EXPIRED' };
+          }
+          return { ok: true, offline: true };
+        }
+        state.isAuthorized = false;
+        state.cloudBlockReason = 'OFFLINE_UNVERIFIED';
+        state.cloudBlockMsg = '首次激活专属防转发通行码需要联网验证设备绑定，请先连 WiFi/流量打开一次后再开飞行模式学习！';
+        saveState();
+        checkAccessGate();
+        return { ok: false, reason: 'OFFLINE_UNVERIFIED' };
+      }
+
+      try {
+        const res = await callSupabaseRpc('redeem_or_verify_card', {
+          p_code: cleanCode,
+          p_device_id: deviceId,
+          p_device_label: deviceLabel
+        });
+
+        if (res && res.ok) {
+          state.cloudCode = res.code;
+          state.cloudVerified = true;
+          state.cloudBlockReason = '';
+          state.cloudBlockMsg = '';
+          state.accessTier = res.tier || 'vip';
+          state.cloudCourses = Array.isArray(res.courses) ? res.courses : ['KET'];
+          state.cloudMaxDevices = res.max_devices || 1;
+          state.trialExpiresAt = res.expires_at ? new Date(res.expires_at).getTime() : 0;
+          state.isAuthorized = true;
+          if (res.student_name && (!state.studentName || state.studentName === '小树苗' || !isSilentBoot)) {
+            state.studentName = res.student_name;
+          }
+          saveState();
+          syncHeaderUI();
+          checkAccessGate();
+          if (activeTab === 'map') renderLevelMap();
+          if (!isSilentBoot) {
+            const label = state.accessTier === 'vip'
+              ? `验证成功！已绑定本机，欢迎 ${state.studentName} 畅刷全 30 关 600 词！`
+              : `限时体验已激活（前 50 词）！已绑定本机，欢迎 ${state.studentName}！`;
+            showToast(label, '🎉');
+          }
+          scheduleCloudProgressSync(true);
+          return res;
+        } else {
+          // 严格拦截：设备已满 / 已停用 / 已过期 / 无效卡密
+          state.isAuthorized = false;
+          state.cloudVerified = false;
+          state.accessTier = 'trial';
+          state.cloudBlockReason = (res && res.reason) || 'INVALID_CODE';
+          state.cloudBlockMsg = (res && res.msg) || '通行码验证未通过，请联系霜霜老师';
+          saveState();
+          syncHeaderUI();
+          checkAccessGate();
+          if (!isSilentBoot) {
+            showToast(state.cloudBlockMsg, '🔒');
+          }
+          return res || { ok: false };
+        }
+      } catch (err) {
+        console.warn('Cloud verify network error:', err);
+        // 网络抖动时：若本机之前已验证通过且未到期，放行离线使用；否则提示稍后重试
+        if (state.cloudCode === cleanCode && state.cloudVerified && (!state.trialExpiresAt || Date.now() < state.trialExpiresAt)) {
+          return { ok: true, offlineFallback: true };
+        }
+        if (!isSilentBoot) {
+          showToast('连接云端验证失败，请检查网络后重试', '⚠️');
+        }
+        return { ok: false, reason: 'NETWORK_ERROR' };
+      }
+    }
+
+    function scheduleCloudProgressSync(immediate = false) {
+      if (!state.cloudCode || !state.cloudVerified || !navigator.onLine) return;
+      clearTimeout(progressSyncTimer);
+      progressSyncTimer = setTimeout(() => {
+        callSupabaseRpc('sync_device_progress', {
+          p_code: state.cloudCode,
+          p_device_id: getOrCreateDeviceId(),
+          p_student_nickname: state.studentName || '学员',
+          p_today_words: state.todayWords || 0,
+          p_mastered_count: (state.masteredIds || []).length,
+          p_streak: state.streak || 0,
+          p_mistakes_count: Object.keys(state.mistakes || {}).length
+        }).catch(() => {});
+      }, immediate ? 400 : 2500);
+    }
+
     window.addEventListener('DOMContentLoaded', () => {
       loadState();
       if ('speechSynthesis' in window) {
@@ -1577,6 +1770,13 @@
       setInterval(enforceTrialExpiry, 30000);
       initFlashcardSwipe();
       startLevelSession(state.currentLevel, false, true);
+
+      // 若有云端卡密，自动联网校验单设备绑定与停用状态（离线时放行已验证本机）
+      if (state.cloudCode) {
+        const hadVerified = !!state.cloudVerified;
+        verifyCloudCard(state.cloudCode, hadVerified);
+      }
+
       try {
         if (new URLSearchParams(window.location.search).get('admin') === '1') {
           openTeacherConsole();
@@ -1706,14 +1906,23 @@
       const closeBtn = document.getElementById('gate-close-btn');
       const gateTitle = document.getElementById('gate-title');
       const gateSub = document.getElementById('gate-subtitle');
-      const isExpired72 = state.accessTier === 'trial72' && state.trialExpiresAt > 0 && Date.now() >= state.trialExpiresAt;
+      const isExpired = state.trialExpiresAt > 0 && Date.now() >= state.trialExpiresAt;
 
-      if (isExpired72) {
-        if (gateTitle) gateTitle.textContent = '⏰ 72 小时体验权限已到期';
-        if (gateSub) gateSub.textContent = '感谢体验质树英语 KET 语境打卡！如需继续畅刷全部 75 关，请输入霜霜老师发放的 VIP 通行码，或提交正式开通申请。';
+      if (state.cloudBlockReason === 'DEVICE_LIMIT') {
+        if (gateTitle) gateTitle.textContent = '🔒 该专属链接已达设备绑定上限';
+        if (gateSub) gateSub.textContent = state.cloudBlockMsg || '该链接为一人一机专属授权，无法在其他手机转发使用。如需换机或开通个人专属通行码，请联系霜霜老师。';
+      } else if (state.cloudBlockReason === 'REVOKED') {
+        if (gateTitle) gateTitle.textContent = '⛔ 该专属通行权已被老师停用';
+        if (gateSub) gateSub.textContent = state.cloudBlockMsg || '如有疑问或需重新开通，请联系霜霜老师。';
+      } else if (state.cloudBlockReason === 'OFFLINE_UNVERIFIED') {
+        if (gateTitle) gateTitle.textContent = '📡 首次激活请先联网验证';
+        if (gateSub) gateSub.textContent = state.cloudBlockMsg;
+      } else if (isExpired || state.cloudBlockReason === 'EXPIRED') {
+        if (gateTitle) gateTitle.textContent = '⏰ 限时体验 / 会员权限已到期';
+        if (gateSub) gateSub.textContent = '感谢体验质树英语 KET 语境打卡！如需继续畅刷全部 30 关 600 词，请输入霜霜老师发放的专属通行码。';
       } else {
-        if (gateTitle) gateTitle.textContent = '学员专属 KET 1500 词语境打卡空间';
-        if (gateSub) gateSub.textContent = '剑桥官方 A2 Key 考纲精编 · 语境闯关高效记忆';
+        if (gateTitle) gateTitle.textContent = '学员专属 KET 600 词语境打卡空间';
+        if (gateSub) gateSub.textContent = '剑桥官方 A2 Key 考纲精编 · 一人一码防转发 · 离线也能学';
       }
 
       if (state.isAuthorized) {
@@ -1757,34 +1966,17 @@
       }
     }
 
-    function verifyAccessCode() {
+    async function verifyAccessCode() {
       const rawCode = document.getElementById('gate-code-input').value.trim().toUpperCase();
       if (!rawCode) {
-        showToast('请输入老师发放的放行码或直通口令', '⚠️');
+        showToast('请输入霜霜老师发放的专属通行码（如 ZS-XXXXXX）', '⚠️');
         return;
       }
-      const record = state.approvedPasscodes[rawCode] || verifyOfflinePasscode(rawCode);
-      if (!record) {
-        showToast('通行码无效，请核对或切换到“外部申请体验”联系霜霜老师', '❌');
-        return;
+      showToast('正在云端校验并绑定本机...', '🔐');
+      const res = await verifyCloudCard(rawCode, false);
+      if (res && res.ok) {
+        document.getElementById('gate-code-input').value = '';
       }
-
-      state.isAuthorized = true;
-      state.accessTier = record.tier || 'vip';
-      state.trialExpiresAt = 0;
-      if (record.name) {
-        state.studentName = record.name;
-      }
-      saveState();
-      syncHeaderUI();
-      checkAccessGate();
-      if (activeTab === 'map') renderLevelMap();
-      showToast(
-        state.accessTier === 'vip'
-          ? `解锁成功！欢迎 ${state.studentName} 畅刷全部 75 关！`
-          : `验证通过！欢迎 ${state.studentName} 进入体验营（已开放第 1 关）`,
-        '🎉'
-      );
     }
 
     function submitAccessRequest() {
@@ -2840,6 +3032,7 @@
       if (!isRetryMode) {
         state.levelProgress[q.level] = sessionIndex + 1 < sessionQueue.length ? sessionIndex + 1 : 0;
       }
+      scheduleCloudProgressSync(false);
 
       // 首次达成今日打卡目标 -> 真实累加连续打卡天数并弹出庆祝弹窗
       let justCompletedDailyGoal = false;
@@ -3485,11 +3678,11 @@
     function openTeacherConsole(defaultTab = 'access') {
       pendingTeacherTab = defaultTab;
       document.getElementById('teacher-modal').classList.remove('hidden');
-      if (teacherUnlocked) {
+      if (teacherUnlocked && currentAdminPin) {
         document.getElementById('teacher-auth-box').classList.add('hidden');
         document.getElementById('teacher-main-box').classList.remove('hidden');
         switchTeacherTab(pendingTeacherTab);
-        renderApprovalQueue();
+        loadCloudCards(false);
       } else {
         document.getElementById('teacher-auth-box').classList.remove('hidden');
         document.getElementById('teacher-main-box').classList.add('hidden');
@@ -3501,17 +3694,28 @@
       document.getElementById('teacher-modal').classList.add('hidden');
     }
 
-    function unlockTeacherConsole() {
+    async function unlockTeacherConsole() {
       const pin = document.getElementById('teacher-pin-input').value.trim();
-      if (pin === '8888') {
-        teacherUnlocked = true;
-        document.getElementById('teacher-auth-box').classList.add('hidden');
-        document.getElementById('teacher-main-box').classList.remove('hidden');
-        switchTeacherTab(pendingTeacherTab);
-        renderApprovalQueue();
-        showToast('已进入霜霜老师工作台', '🔓');
-      } else {
-        showToast('管理员口令错误，请重试', '❌');
+      if (!pin) {
+        showToast('请输入管理员口令', '⚠️');
+        return;
+      }
+      try {
+        const res = await callSupabaseRpc('admin_list_cards', { p_pin: pin });
+        if (res && res.ok) {
+          teacherUnlocked = true;
+          currentAdminPin = pin;
+          cloudCardsCache = res.cards || [];
+          document.getElementById('teacher-auth-box').classList.add('hidden');
+          document.getElementById('teacher-main-box').classList.remove('hidden');
+          switchTeacherTab(pendingTeacherTab);
+          renderCloudCardsList();
+          showToast('已连接云端总控后台', '🔓');
+        } else {
+          showToast((res && res.msg) || '管理员口令错误，请重试', '❌');
+        }
+      } catch (e) {
+        showToast('连接云端总控台失败，请检查网络', '⚠️');
       }
     }
 
@@ -3534,88 +3738,234 @@
       }
     }
 
-    function generate72hTrialLink() {
-      const stuName = (document.getElementById('trial72-student-name')?.value || '').trim();
+    function buildCardShareUrl(code) {
       const baseUrl = window.location.href.split('?')[0];
-      const expSec = Math.floor(Date.now() / 1000) + 72 * 3600;
-      const token = encodeInviteToken(expSec);
-      const url = `${baseUrl}?c=${token}${stuName ? `&student=${encodeURIComponent(stuName)}` : ''}`;
-      const expDate = new Date(expSec * 1000);
-      const pad = n => String(n).padStart(2, '0');
-      const expStr = `${expDate.getFullYear()}-${pad(expDate.getMonth() + 1)}-${pad(expDate.getDate())} ${pad(expDate.getHours())}:${pad(expDate.getMinutes())}`;
-
-      const urlEl = document.getElementById('generated-trial72-url');
-      const boxEl = document.getElementById('generated-trial72-box');
-      if (urlEl) urlEl.textContent = url;
-      if (boxEl) boxEl.classList.remove('hidden');
-
-      const msg = [
-        `🌳【质树英语 · KET 1500词语境打卡专属体验入口】`,
-        `你好！这是霜霜老师为你开通的专属体验链接（72小时内有效，至 ${expStr} 自动失效）：`,
-        `${url}`,
-        `📱 手机或 iPad 复制链接到浏览器打开即可免密体验词卡预习、英美双音慢速跟读、语境闯关与错题默写卷打印，体验中有任何问题随时微信找我～`
-      ].join('\n');
-      copyTextToClipboard(msg, `已生成并复制专属体验链接（至 ${expStr} 自动过期）！`);
+      return `${baseUrl}?k=${encodeURIComponent(code)}`;
     }
 
-    function generateVipLink() {
-      const stuName = document.getElementById('vip-student-name').value.trim() || 'VIP学员';
-      const baseUrl = window.location.href.split('?')[0];
-      const vipUrl = `${baseUrl}?vip=ZS2026&student=${encodeURIComponent(stuName)}`;
+    async function createCloudCard() {
+      const btn = document.getElementById('btn-create-cloud-card');
+      const studentName = (document.getElementById('cloud-card-student')?.value || '').trim() || '学员';
+      const note = (document.getElementById('cloud-card-note')?.value || '').trim();
+      const presetVal = (document.getElementById('cloud-card-preset')?.value || 'vip:0').split(':');
+      const tier = presetVal[0];
+      const durationHours = Number(presetVal[1] || 0);
+      const maxDevices = Number(document.getElementById('cloud-card-maxdev')?.value || 1);
+      const courses = Array.from(document.querySelectorAll('.cloud-course-cb:checked')).map(el => el.value);
+      if (courses.length === 0) courses.push('KET');
 
-      document.getElementById('generated-vip-url').textContent = vipUrl;
-      document.getElementById('generated-vip-url-box').classList.remove('hidden');
+      if (btn) { btn.disabled = true; btn.textContent = '⏳ 正在云端生成...'; }
+      try {
+        const res = await callSupabaseRpc('admin_create_card', {
+          p_pin: currentAdminPin,
+          p_student_name: studentName,
+          p_tier: tier,
+          p_duration_hours: durationHours,
+          p_max_devices: maxDevices,
+          p_note: note,
+          p_courses: courses
+        });
+        if (!res || !res.ok) {
+          showToast((res && res.msg) || '生成失败', '❌');
+          return;
+        }
+        const shareUrl = buildCardShareUrl(res.code);
+        lastGeneratedCloudUrl = shareUrl;
+        document.getElementById('generated-cloud-code').textContent = res.code;
+        document.getElementById('generated-cloud-url').textContent = shareUrl;
+        document.getElementById('generated-cloud-card-box').classList.remove('hidden');
 
-      const msg = `🌳【质树英语 · ${stuName} 专属免密打卡直通链接】\n霜霜老师已为你开通剑桥 KET 1500 词全关卡权限，点击下方链接免密直接进入学习：\n${vipUrl}`;
-      copyTextToClipboard(msg, `已生成并复制 ${stuName} 的专属免密直通链接！`);
+        const durDesc = durationHours === 0
+          ? '永久 VIP（全部 30 关 600 词）'
+          : (tier === 'trial72' ? `${durationHours} 小时限时体验（前 50 词，首次打开开始计时）` : `${Math.round(durationHours / 24)} 天 VIP（全部 30 关 600 词）`);
+
+        const msg = [
+          `🌳【质树英语 · ${studentName} 专属学习入口】`,
+          `霜霜老师已为你开通：${durDesc}`,
+          `🔗 专属链接（仅限本人 ${maxDevices} 台设备使用，请勿转发）：`,
+          `${shareUrl}`,
+          `🔑 备用通行码：${res.code}`,
+          `📱 请长按复制链接到手机/iPad 自带浏览器（Safari/Chrome）打开并添加到主屏幕，缓存语音后可开飞行模式断网专心学！`
+        ].join('\n');
+        copyTextToClipboard(msg, `已生成防转发卡密 ${res.code} 并复制发家长话术！`);
+
+        document.getElementById('cloud-card-student').value = '';
+        document.getElementById('cloud-card-note').value = '';
+        await loadCloudCards(false);
+      } catch (e) {
+        showToast('生成失败，请检查网络连接', '⚠️');
+      } finally {
+        if (btn) { btn.disabled = false; btn.textContent = '⚡ 生成防转发专属链接并复制'; }
+      }
     }
 
-    function renderApprovalQueue() {
-      const listEl = document.getElementById('approval-queue-list');
-      if (!state.accessRequests || state.accessRequests.length === 0) {
-        listEl.innerHTML = `<p class="text-xs text-muted text-center py-4 bg-ivory rounded-2xl">暂无外部学员申请记录</p>`;
+    function copyLastGeneratedCloudUrl() {
+      if (lastGeneratedCloudUrl) copyTextToClipboard(lastGeneratedCloudUrl, '已复制纯专属链接！');
+    }
+
+    function copyCloudCardLink(code, studentName) {
+      const url = buildCardShareUrl(code);
+      const msg = `🌳【质树英语 · ${studentName} 专属防转发链接】\n${url}\n🔑 通行码：${code}\n（请复制到手机/iPad自带浏览器打开并添加到主屏幕）`;
+      copyTextToClipboard(msg, `已复制 ${studentName} (${code}) 的专属链接！`);
+    }
+
+    async function loadCloudCards(showFeedback = false) {
+      if (!currentAdminPin) return;
+      try {
+        const res = await callSupabaseRpc('admin_list_cards', { p_pin: currentAdminPin });
+        if (res && res.ok) {
+          cloudCardsCache = res.cards || [];
+          renderCloudCardsList();
+          if (showFeedback) showToast(`已刷新，共 ${cloudCardsCache.length} 张通行卡`, '🔄');
+        }
+      } catch (e) {
+        if (showFeedback) showToast('刷新失败，请检查网络', '⚠️');
+      }
+    }
+
+    function formatShortTime(isoStr) {
+      if (!isoStr) return '未激活';
+      const d = new Date(isoStr);
+      const p = n => String(n).padStart(2, '0');
+      return `${d.getMonth() + 1}/${d.getDate()} ${p(d.getHours())}:${p(d.getMinutes())}`;
+    }
+
+    function renderCloudCardsList() {
+      const listEl = document.getElementById('cloud-cards-list');
+      if (!listEl) return;
+
+      const total = cloudCardsCache.length;
+      const totalDevices = cloudCardsCache.reduce((sum, c) => sum + ((c.devices && c.devices.length) || 0), 0);
+      const vipPermanent = cloudCardsCache.filter(c => c.tier === 'vip' && c.duration_hours === 0 && c.status === 'active').length;
+      const sTot = document.getElementById('cloud-stat-total');
+      const sAct = document.getElementById('cloud-stat-active');
+      const sVip = document.getElementById('cloud-stat-vip');
+      if (sTot) sTot.textContent = String(total);
+      if (sAct) sAct.textContent = String(totalDevices);
+      if (sVip) sVip.textContent = String(vipPermanent);
+
+      const kw = (document.getElementById('cloud-search-input')?.value || '').trim().toLowerCase();
+      const filtered = kw
+        ? cloudCardsCache.filter(c =>
+            (c.student_name || '').toLowerCase().includes(kw) ||
+            (c.note || '').toLowerCase().includes(kw) ||
+            (c.code || '').toLowerCase().includes(kw)
+          )
+        : cloudCardsCache;
+
+      if (filtered.length === 0) {
+        listEl.innerHTML = `<p class="text-xs text-muted text-center py-6 bg-ivory rounded-2xl">${kw ? '没有匹配的学员记录' : '还没有发过云端通行卡，在上方点一下即可生成第一张防转发专属链接！'}</p>`;
         return;
       }
 
-      listEl.innerHTML = state.accessRequests.map(req => {
-        let actionHtml = '';
-        if (req.status === 'pending') {
-          actionHtml = `
-            <div class="flex flex-wrap items-center gap-1.5 mt-2.5 pt-2.5 border-t border-gray-200/70">
-              <button onclick="approveRequest('${req.id}', 'vip')" class="px-3 py-1.5 rounded-xl bg-forest hover:bg-forest-hover text-white text-[11px] font-black">✅ 批准全关卡</button>
-              <button onclick="approveRequest('${req.id}', 'trial')" class="px-3 py-1.5 rounded-xl bg-amberwarm hover:bg-amberwarm-dark text-white text-[11px] font-black">🌱 批准第1关体验</button>
-              <button onclick="rejectRequest('${req.id}')" class="px-2.5 py-1.5 rounded-xl bg-gray-200 hover:bg-coral-light text-muted hover:text-coral-dark text-[11px] font-bold ml-auto">拒绝</button>
-            </div>
-          `;
-        } else if (req.status === 'approved_vip' || req.status === 'approved_trial') {
-          const tierLabel = req.status === 'approved_vip' ? 'VIP全关卡' : '体验版(限第1关)';
-          actionHtml = `
-            <div class="mt-2.5 pt-2.5 border-t border-sprout/20 flex flex-wrap items-center justify-between gap-2">
-              <span class="text-[11px] font-extrabold text-forest">
-                ✅ 已放行（${tierLabel}）· 放行码：<code class="bg-white px-2 py-0.5 rounded border border-sprout/30 font-mono text-xs">${req.passcode}</code>
-              </span>
-              <button onclick="copyApprovedPasscode('${req.id}')" class="px-3 py-1 rounded-xl bg-sprout text-white text-[11px] font-black">📋 复制发家长</button>
-            </div>
-          `;
+      const nowMs = Date.now();
+      listEl.innerHTML = filtered.map(c => {
+        const devs = Array.isArray(c.devices) ? c.devices : [];
+        const isRevoked = c.status === 'revoked';
+        const expMs = c.expires_at ? new Date(c.expires_at).getTime() : 0;
+        const isExpired = expMs > 0 && nowMs >= expMs;
+
+        let statusBadge = '';
+        if (isRevoked) {
+          statusBadge = `<span class="text-[10px] font-black px-2 py-0.5 rounded-full bg-coral-light text-coral-dark">⛔ 已停用</span>`;
+        } else if (isExpired) {
+          statusBadge = `<span class="text-[10px] font-black px-2 py-0.5 rounded-full bg-gray-200 text-muted">⏰ 已到期</span>`;
+        } else if (!c.activated_at) {
+          statusBadge = `<span class="text-[10px] font-black px-2 py-0.5 rounded-full bg-amberwarm-light text-amberwarm-dark">🆕 待首次激活</span>`;
+        } else if (c.duration_hours === 0) {
+          statusBadge = `<span class="text-[10px] font-black px-2 py-0.5 rounded-full bg-sprout-light text-forest">👑 永久 VIP</span>`;
         } else {
-          actionHtml = `<p class="text-[11px] text-coral mt-2 font-bold">❌ 已拒绝该申请</p>`;
+          const hrsLeft = Math.max(1, Math.ceil((expMs - nowMs) / 3600000));
+          const leftLabel = hrsLeft >= 24 ? `剩 ${Math.ceil(hrsLeft / 24)} 天` : `剩 ${hrsLeft} 小时`;
+          statusBadge = `<span class="text-[10px] font-black px-2 py-0.5 rounded-full bg-forest-light text-forest">✅ 生效中 · ${leftLabel}</span>`;
         }
 
-        return `
-          <div class="rounded-2xl p-3.5 border ${req.status === 'pending' ? 'bg-amberwarm-light/25 border-amberwarm/40' : 'bg-ivory border-gray-200/70'}">
-            <div class="flex items-center justify-between gap-2">
-              <div class="flex items-center gap-2 flex-wrap">
-                <span class="text-xs font-black text-ink">${req.name}</span>
-                <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-white text-muted border border-gray-200">${req.grade}</span>
-                <span class="text-[10px] font-bold text-sprout">${req.goal}</span>
+        const tierTag = c.tier === 'vip' ? '全600词' : '前50词体验';
+        const courseTags = (c.courses || ['KET']).join('/');
+        const safeName = String(c.student_name || '').replace(/'/g, "\\'");
+
+        const devHtml = devs.length === 0
+          ? `<div class="text-[11px] text-muted mt-1.5">尚未有设备激活（发出链接后，首次打开即自动绑定）</div>`
+          : devs.map(d => `
+              <div class="mt-1.5 bg-white rounded-xl px-2.5 py-1.5 border border-gray-200/70 flex flex-wrap items-center justify-between gap-1 text-[11px]">
+                <span class="font-bold text-ink">📱 ${d.device_label} <span class="text-muted font-normal">(${d.student_nickname || c.student_name})</span></span>
+                <span class="font-extrabold text-forest">今日 ${d.today_words} 词 · 已会 ${d.mastered_count} 词 · 连打 ${d.streak} 天 · 错题 ${d.mistakes_count}</span>
+                <span class="text-[10px] text-muted">活跃 ${formatShortTime(d.last_seen_at)}</span>
               </div>
-              <span class="text-[10px] text-muted shrink-0">${req.time}</span>
+            `).join('');
+
+        return `
+          <div class="rounded-2xl p-3.5 border ${isRevoked ? 'bg-coral-light/30 border-coral/30' : 'bg-ivory border-gray-200/80'}">
+            <div class="flex flex-wrap items-center justify-between gap-1.5">
+              <div class="flex items-center gap-1.5 flex-wrap">
+                <span class="text-xs font-black text-ink">${c.student_name}</span>
+                <code class="text-[11px] font-mono font-black px-2 py-0.5 rounded bg-white border border-sprout/25 text-forest">${c.code}</code>
+                ${statusBadge}
+                <span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-white text-muted border border-gray-200">${tierTag} · ${courseTags}</span>
+              </div>
+              <span class="text-[11px] font-extrabold ${devs.length >= c.max_devices ? 'text-coral-dark' : 'text-sprout'}">设备 ${devs.length}/${c.max_devices}</span>
             </div>
-            <p class="text-[11px] text-muted mt-1">联系备注：<strong class="text-ink">${req.contact}</strong></p>
-            ${actionHtml}
+            ${c.note ? `<div class="text-[11px] text-muted mt-1">备注：<strong class="text-ink/85">${c.note}</strong></div>` : ''}
+            ${devHtml}
+            <div class="flex flex-wrap items-center gap-1.5 mt-2.5 pt-2 border-t border-gray-200/70">
+              <button onclick="copyCloudCardLink('${c.code}', '${safeName}')" class="px-2.5 py-1 rounded-lg bg-forest text-white text-[11px] font-black">📋 复制链接</button>
+              <button onclick="manageCloudCard('${c.code}', 'reset_devices', 0, '解绑换机')" class="px-2.5 py-1 rounded-lg bg-white border border-gray-200 text-ink text-[11px] font-bold hover:bg-forest-light">🔄 解绑换机</button>
+              ${!(c.tier === 'vip' && c.duration_hours === 0) ? `<button onclick="manageCloudCard('${c.code}', 'upgrade_vip', 0, '一键升级永久VIP')" class="px-2.5 py-1 rounded-lg bg-amberwarm-light text-amberwarm-dark text-[11px] font-black hover:bg-amberwarm hover:text-white">👑 转永久VIP</button>` : ''}
+              ${c.duration_hours > 0 ? `<button onclick="manageCloudCard('${c.code}', 'extend', 72, '续期72小时')" class="px-2.5 py-1 rounded-lg bg-white border border-amberwarm/40 text-amberwarm-dark text-[11px] font-bold">+72h</button>` : ''}
+              ${isRevoked
+                ? `<button onclick="manageCloudCard('${c.code}', 'restore', 0, '恢复启用')" class="px-2.5 py-1 rounded-lg bg-sprout text-white text-[11px] font-black">✅ 恢复</button>`
+                : `<button onclick="manageCloudCard('${c.code}', 'revoke', 0, '停用该卡')" class="px-2.5 py-1 rounded-lg bg-coral-light text-coral-dark text-[11px] font-black">⛔ 停用</button>`
+              }
+              <button onclick="manageCloudCard('${c.code}', 'delete', 0, '彻底删除')" class="px-2 py-1 rounded-lg text-muted hover:text-coral-dark text-[11px] font-bold ml-auto">🗑️</button>
+            </div>
           </div>
         `;
       }).join('');
+    }
+
+    async function manageCloudCard(code, action, extraHours, label) {
+      if ((action === 'delete' || action === 'revoke' || action === 'reset_devices') && !confirm(`确定要对卡密 ${code} 执行「${label}」吗？`)) {
+        return;
+      }
+      try {
+        const res = await callSupabaseRpc('admin_manage_card', {
+          p_pin: currentAdminPin,
+          p_code: code,
+          p_action: action,
+          p_extra_hours: extraHours || 0
+        });
+        if (res && res.ok) {
+          showToast(`已完成：${code} ${label}`, '✅');
+          await loadCloudCards(false);
+        } else {
+          showToast((res && res.msg) || '操作失败', '❌');
+        }
+      } catch (e) {
+        showToast('云端请求失败，请重试', '⚠️');
+      }
+    }
+
+    async function promptChangeAdminPin() {
+      const newPin = prompt('请输入新的管理员口令（至少 4 位数字或字母）：');
+      if (!newPin || newPin.trim().length < 4) return;
+      try {
+        const res = await callSupabaseRpc('admin_change_pin', {
+          p_old_pin: currentAdminPin,
+          p_new_pin: newPin.trim()
+        });
+        if (res && res.ok) {
+          currentAdminPin = newPin.trim();
+          showToast('管理员口令已更新并保存到云端！', '🔑');
+        } else {
+          showToast((res && res.msg) || '修改失败', '❌');
+        }
+      } catch (e) {
+        showToast('修改失败，请检查网络', '⚠️');
+      }
+    }
+
+    function renderApprovalQueue() {
+      renderCloudCardsList();
     }
 
     function approveRequest(reqId, tier) {
