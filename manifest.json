@@ -1,0 +1,24 @@
+{
+  "name": "质树英语 · KET 每日打卡",
+  "short_name": "质树英语",
+  "description": "霜霜老师精编剑桥 KET 600 词离线语境闯关与英音跟读工具",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#FAF9F5",
+  "theme_color": "#1B4332",
+  "icons": [
+    {
+      "src": "./icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "./icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
