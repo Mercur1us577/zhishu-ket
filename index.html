@@ -1428,6 +1428,7 @@
         cloudMaxDevices: 1,
         cloudBlockReason: "",
         cloudBlockMsg: "",
+        cloudLeaderboard: [],
         accessRequests: JSON.parse(JSON.stringify(INITIAL_ACCESS_REQUESTS)),
         approvedPasscodes: {}
       };
@@ -1754,9 +1755,36 @@
           p_today_words: state.todayWords || 0,
           p_mastered_count: (state.masteredIds || []).length,
           p_streak: state.streak || 0,
-          p_mistakes_count: Object.keys(state.mistakes || {}).length
+          p_mistakes_count: Object.keys(state.mistakes || {}).length,
+          p_avatar: state.avatar || '🐼',
+          p_today_points: state.todayPoints || 0,
+          p_today_date: TODAY_ISO
+        }).then(() => {
+          if (activeTab === 'leaderboard') fetchCloudLeaderboard(false);
         }).catch(() => {});
-      }, immediate ? 400 : 2500);
+      }, immediate ? 400 : 2000);
+    }
+
+    async function fetchCloudLeaderboard(rerender = true) {
+      if (!navigator.onLine) return;
+      try {
+        const res = await callSupabaseRpc('get_public_leaderboard', {
+          p_today_date: TODAY_ISO,
+          p_my_code: state.cloudCode || ''
+        });
+        if (res && res.ok && Array.isArray(res.entries)) {
+          state.cloudLeaderboard = res.entries;
+          const myRow = res.entries.find(e => e.is_me);
+          if (myRow && typeof myRow.flowers === 'number') {
+            state.myFlowers = Math.max(state.myFlowers || 0, myRow.flowers);
+          }
+          saveState();
+          updateLiveRankBanner();
+          if (rerender && activeTab === 'leaderboard') renderLeaderboard();
+        }
+      } catch (e) {
+        console.warn('Leaderboard sync skipped:', e);
+      }
     }
 
     window.addEventListener('DOMContentLoaded', () => {
@@ -1774,7 +1802,9 @@
       // 若有云端卡密，自动联网校验单设备绑定与停用状态（离线时放行已验证本机）
       if (state.cloudCode) {
         const hadVerified = !!state.cloudVerified;
-        verifyCloudCard(state.cloudCode, hadVerified);
+        verifyCloudCard(state.cloudCode, hadVerified).then(() => fetchCloudLeaderboard(true));
+      } else {
+        fetchCloudLeaderboard(true);
       }
 
       try {
@@ -3389,8 +3419,13 @@
     }
 
     // =========================================================================
-    // 13. 同学实时积分排行榜
+    // 13. 质树真实同学云端实时排行榜（方案 B：不足 3 位真实学员时由 2 只伴学小熊陪跑，满 3 人自动隐藏）
     // =========================================================================
+    const COMPANION_BEARS = [
+      { id: 'bot_white_bear', name: '伴学小白熊', avatar: '🐻‍❄️', dailyWords: 10, dailyPoints: 100, totalMastered: 40, streak: 3, flowers: 8, isMe: false, isBot: true },
+      { id: 'bot_brown_bear', name: '伴学小棕熊', avatar: '🐻', dailyWords: 6, dailyPoints: 60, totalMastered: 20, streak: 2, flowers: 5, isMe: false, isBot: true }
+    ];
+
     function getMergedLeaderboard(mode) {
       const me = {
         id: 'current_user',
@@ -3401,14 +3436,51 @@
         totalMastered: state.masteredIds.length,
         streak: state.streak,
         flowers: state.myFlowers || 0,
-        isMe: true
+        isMe: true,
+        isBot: false
       };
 
-      const combined = [...state.classmates.map(c => ({ ...c, isMe: false })), me];
+      const cloudRows = Array.isArray(state.cloudLeaderboard) ? state.cloudLeaderboard : [];
+      const realList = [];
+      let meIncluded = false;
+
+      cloudRows.forEach(row => {
+        if (row.is_me) {
+          meIncluded = true;
+          realList.push({
+            ...me,
+            id: row.entry_id || 'current_user',
+            flowers: Math.max(me.flowers, row.flowers || 0)
+          });
+        } else {
+          realList.push({
+            id: row.entry_id,
+            name: row.name || '质树学员',
+            avatar: row.avatar || '🐼',
+            dailyWords: row.todayWords || 0,
+            dailyPoints: row.todayPoints || 0,
+            totalMastered: row.mastered || 0,
+            streak: row.streak || 0,
+            flowers: row.flowers || 0,
+            isMe: false,
+            isBot: false
+          });
+        }
+      });
+
+      if (!meIncluded) {
+        realList.push(me);
+      }
+
+      // 方案 B：真实学员不足 3 人时，由 2 只萌系伴学小熊帮忙凑领奖台；达到 3 人及以上自动全部隐藏！
+      const combined = realList.length < 3
+        ? [...realList, ...COMPANION_BEARS.slice(0, 3 - realList.length)]
+        : realList;
+
       if (mode === 'daily') {
-        return combined.sort((a, b) => b.dailyPoints - a.dailyPoints || b.dailyWords - a.dailyWords);
+        return combined.sort((a, b) => b.dailyPoints - a.dailyPoints || b.dailyWords - a.dailyWords || b.totalMastered - a.totalMastered);
       } else {
-        return combined.sort((a, b) => b.totalMastered - a.totalMastered || b.streak - a.streak);
+        return combined.sort((a, b) => b.totalMastered - a.totalMastered || b.streak - a.streak || b.dailyPoints - a.dailyPoints);
       }
     }
 
@@ -3459,13 +3531,32 @@
       renderLeaderboard();
     }
 
-    function sendFlower(studentId) {
-      const target = state.classmates.find(c => c.id === studentId);
-      if (!target) return;
-      target.flowers += 1;
+    async function sendFlower(studentId) {
+      const bot = COMPANION_BEARS.find(b => b.id === studentId);
+      if (bot) {
+        bot.flowers += 1;
+        renderLeaderboard();
+        showToast(`已给 ${bot.name} 送出一朵小红花鼓励 🌸`, '🌸');
+        return;
+      }
+
+      const row = (state.cloudLeaderboard || []).find(r => r.entry_id === studentId);
+      if (!row) return;
+      row.flowers = (row.flowers || 0) + 1;
       saveState();
       renderLeaderboard();
-      showToast(`已给 ${target.name} 送出一朵小红花鼓励 🌸`, '🌸');
+      showToast(`已给 ${row.name} 送出一朵真实小红花 🌸`, '🌸');
+
+      if (navigator.onLine) {
+        try {
+          const res = await callSupabaseRpc('send_flower_to_entry', { p_entry_id: studentId });
+          if (res && res.ok && typeof res.flowers === 'number') {
+            row.flowers = res.flowers;
+            saveState();
+            renderLeaderboard();
+          }
+        } catch (e) {}
+      }
     }
 
     function renderLeaderboard() {
@@ -3516,6 +3607,7 @@
                 <div class="flex items-center gap-1.5">
                   <span class="font-black text-xs sm:text-sm text-ink truncate">${stu.name}</span>
                   ${stu.isMe ? '<span class="text-[10px] font-extrabold px-1.5 py-0.2 rounded-full bg-forest text-white">我</span>' : ''}
+                  ${stu.isBot ? '<span class="text-[10px] font-bold px-1.5 py-0.2 rounded-full bg-amberwarm-light text-amberwarm-dark">伴学助教</span>' : ''}
                 </div>
                 <p class="text-[11px] sm:text-xs text-muted mt-0.5">${mainStat}</p>
               </div>
@@ -4168,7 +4260,7 @@
       }
 
       if (tabName === 'map') renderLevelMap();
-      if (tabName === 'leaderboard') renderLeaderboard();
+      if (tabName === 'leaderboard') { renderLeaderboard(); fetchCloudLeaderboard(true); }
       if (tabName === 'mistakes') renderMistakesView();
       window.scrollTo({ top: 0, behavior: 'instant' });
     }
