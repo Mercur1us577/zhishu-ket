@@ -1,4 +1,4 @@
-const SHELL_CACHE = 'zhishu-ket-shell-v2';
+const SHELL_CACHE = 'zhishu-ket-shell-v3';
 const AUDIO_CACHE = 'zhishu-ket-audio-v1';
 const SHELL_ASSETS = [
   './',
