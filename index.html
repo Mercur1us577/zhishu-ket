@@ -566,8 +566,8 @@
               📝 留空默写版
             </button>
           </div>
-          <button onclick="window.print()" class="px-3.5 py-2 rounded-xl bg-forest-light text-forest hover:bg-forest hover:text-white text-xs font-extrabold transition-all">
-            🖨️ 打印 A4 错题单
+          <button onclick="exportWebMistakesPdf()" class="px-3.5 py-2 rounded-xl bg-forest text-white hover:bg-forest-hover text-xs font-extrabold transition-all shadow-sm active:scale-95">
+            🖨️ 导出 A4 错题 PDF / 打印
           </button>
         </div>
       </div>
@@ -1150,6 +1150,38 @@
             </button>
           </div>
         </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============================================================ -->
+  <!-- 弹窗 6：A4 错题 PDF 导出与高清预览弹窗（适配微信/iPhone/iPad/电脑） -->
+  <!-- ============================================================ -->
+  <div id="pdf-export-modal" class="hidden fixed inset-0 z-[60] bg-black/55 backdrop-blur-[2px] flex items-end sm:items-center justify-center p-0 sm:p-4 no-print" onclick="if(event.target===this) closePdfExportModal()">
+    <div class="bg-white w-full sm:max-w-lg rounded-t-3xl sm:rounded-3xl p-5 shadow-2xl max-h-[90vh] flex flex-col animate-sheet">
+      <div class="flex items-center justify-between gap-2 pb-3 border-b border-gray-100 shrink-0">
+        <div>
+          <h3 class="text-base font-black text-forest">📄 A4 错题单已生成</h3>
+          <p id="pdf-export-meta" class="text-[11px] text-muted mt-0.5">支持一键下载 PDF、系统打印或长按高清图保存</p>
+        </div>
+        <button onclick="closePdfExportModal()" class="w-8 h-8 rounded-full bg-gray-100 hover:bg-gray-200 text-muted font-black flex items-center justify-center">✕</button>
+      </div>
+
+      <div class="grid grid-cols-2 gap-2.5 my-3.5 shrink-0">
+        <button onclick="downloadGeneratedPdf()" class="py-3 px-3 rounded-2xl bg-forest hover:bg-forest-hover text-white text-xs sm:text-sm font-black shadow-sm active:scale-95 transition-all">
+          ⬇️ 下载 A4 PDF 文件
+        </button>
+        <button onclick="triggerSystemPrintFromPdf()" class="py-3 px-3 rounded-2xl bg-forest-light hover:bg-sprout-light text-forest text-xs sm:text-sm font-black active:scale-95 transition-all">
+          🖨️ 直接打印
+        </button>
+      </div>
+
+      <div class="text-[11px] text-amberwarm-dark bg-amberwarm-light/60 rounded-xl px-3 py-2 mb-3 shrink-0 font-bold">
+        💡 手机微信内如果限制文件下载，直接<strong>长按下方高清 A4 错题卷图片</strong>即可保存到相册或转发微信打印！
+      </div>
+
+      <div id="pdf-preview-pages" class="flex-1 overflow-y-auto space-y-3 bg-ivory rounded-2xl p-3 border border-gray-200/80">
+        <!-- 动态插入高清 A4 预览图 -->
       </div>
     </div>
   </div>
@@ -1970,11 +2002,30 @@
       showToast(accent === 'en-GB' ? '已切换为标准英音 (UK)' : '已切换为标准美音 (US)', accent === 'en-GB' ? '🇬🇧' : '🇺🇸');
     }
 
-    function speakText(text, isSentence = false, slow = false) {
-      if (!('speechSynthesis' in window)) {
-        showToast('当前浏览器暂不支持语音合成，建议使用 Safari 或 Chrome', '🔇');
-        return;
+    // =========================================================================
+    // 8. 通用真声 MP3 语音引擎（内置 1200 条微软英音 + 在线双语兜底，微信/iOS/iPad 100% 可播）
+    // =========================================================================
+    const webAudioPlayer = new Audio();
+    webAudioPlayer.preload = 'auto';
+    let audioPlaySeq = 0;
+
+    function setSoundWaveState(active) {
+      const waves = document.getElementById('sound-waves');
+      if (!waves) return;
+      if (active) {
+        waves.classList.remove('hidden');
+        waves.classList.add('inline-flex');
+      } else {
+        waves.classList.add('hidden');
+        waves.classList.remove('inline-flex');
       }
+    }
+
+    webAudioPlayer.addEventListener('ended', () => setSoundWaveState(false));
+    webAudioPlayer.addEventListener('pause', () => setSoundWaveState(false));
+
+    function fallbackSpeechSynthesis(text, isSentence, slow) {
+      if (!('speechSynthesis' in window)) return;
       try {
         window.speechSynthesis.cancel();
         const utter = new SpeechSynthesisUtterance(text);
@@ -1983,36 +2034,402 @@
         const voices = window.speechSynthesis.getVoices();
         const matched = voices.find(v => v.lang.includes(state.accent)) || voices.find(v => v.lang.startsWith('en'));
         if (matched) utter.voice = matched;
-
-        const waves = document.getElementById('sound-waves');
-        if (isSentence && waves) {
-          utter.onstart = () => { waves.classList.remove('hidden'); waves.classList.add('inline-flex'); };
-          utter.onend = () => { waves.classList.add('hidden'); waves.classList.remove('inline-flex'); };
-          utter.onerror = () => { waves.classList.add('hidden'); waves.classList.remove('inline-flex'); };
+        if (isSentence) {
+          utter.onstart = () => setSoundWaveState(true);
+          utter.onend = () => setSoundWaveState(false);
+          utter.onerror = () => setSoundWaveState(false);
         }
         window.speechSynthesis.speak(utter);
       } catch (e) {
-        console.warn("Speech error", e);
+        console.warn('Speech fallback skipped', e);
       }
+    }
+
+    function playMp3WithFallback(urls, fallbackText, isSentence = false, slow = false) {
+      const mySeq = ++audioPlaySeq;
+      if ('speechSynthesis' in window) {
+        try { window.speechSynthesis.cancel(); } catch (e) {}
+      }
+      const list = Array.isArray(urls) ? urls.filter(Boolean) : [];
+      let idx = 0;
+
+      function tryNext() {
+        if (mySeq !== audioPlaySeq) return;
+        if (idx >= list.length) {
+          setSoundWaveState(false);
+          fallbackSpeechSynthesis(fallbackText, isSentence, slow);
+          return;
+        }
+        const url = list[idx++];
+        try {
+          webAudioPlayer.pause();
+          webAudioPlayer.onerror = () => tryNext();
+          webAudioPlayer.onplaying = () => {
+            if (mySeq === audioPlaySeq && isSentence) setSoundWaveState(true);
+          };
+          webAudioPlayer.src = url;
+          webAudioPlayer.playbackRate = slow ? 0.72 : 1.0;
+          const p = webAudioPlayer.play();
+          if (p && typeof p.catch === 'function') {
+            p.catch(() => tryNext());
+          }
+        } catch (e) {
+          tryNext();
+        }
+      }
+
+      tryNext();
+    }
+
+    function buildDictVoiceUrl(text) {
+      const type = state.accent === 'en-US' ? 2 : 1;
+      return `https://dict.youdao.com/dictvoice?audio=${encodeURIComponent(text)}&type=${type}`;
+    }
+
+    function speakText(text, isSentence = false, slow = false, localMp3Path = '') {
+      const urls = [];
+      if (localMp3Path && state.accent !== 'en-US') {
+        urls.push(localMp3Path);
+      }
+      urls.push(buildDictVoiceUrl(text));
+      if (localMp3Path && state.accent === 'en-US') {
+        urls.push(localMp3Path);
+      }
+      playMp3WithFallback(urls, text, isSentence, slow);
     }
 
     function speakCurrentSentence(slow = false) {
       const q = sessionQueue[sessionIndex];
       if (!q) return;
-      const textToRead = hasAnsweredCurrent
-        ? q.sentence.replace('______', q.answer)
-        : q.sentence.replace('______', ' ... ');
-      speakText(textToRead, true, slow);
+      const fullText = q.sentence.replace('______', q.answer);
+      const localPath = (q.id >= 101 && q.id <= 3020) ? `./audio/s_${q.id}.mp3` : '';
+      speakText(fullText, true, slow, localPath);
     }
 
     function speakAnswerWord() {
       const q = sessionQueue[sessionIndex];
-      if (q) speakText(q.answer, false, false);
+      if (!q) return;
+      const localPath = (q.id >= 101 && q.id <= 3020) ? `./audio/w_${q.id}.mp3` : '';
+      speakText(q.answer, false, false, localPath);
     }
 
     function speakQuestionById(qId) {
       const q = allQuestions.find(item => item.id === qId);
-      if (q) speakText(q.sentence.replace('______', q.answer), false, false);
+      if (!q) return;
+      const fullText = q.sentence.replace('______', q.answer);
+      const localPath = (q.id >= 101 && q.id <= 3020) ? `./audio/s_${q.id}.mp3` : '';
+      speakText(fullText, false, false, localPath);
+    }
+
+    // =========================================================================
+    // 8B. 零依赖纯前端多页 A4 错题 PDF 生成器（兼容微信/iPhone/iPad/电脑）
+    // =========================================================================
+    let lastGeneratedPdfUrl = '';
+    let lastGeneratedPdfFilename = '质树英语_KET错题单.pdf';
+
+    function strToPdfBytes(str) {
+      const bytes = new Uint8Array(str.length);
+      for (let i = 0; i < str.length; i++) bytes[i] = str.charCodeAt(i) & 0xff;
+      return bytes;
+    }
+
+    function buildWebPdfFromJpegs(pages) {
+      const chunks = [];
+      let offset = 0;
+      const objOffsets = [0];
+      const pushBytes = (u8) => { chunks.push(u8); offset += u8.length; };
+      const pushStr = (s) => pushBytes(strToPdfBytes(s));
+      const startObj = (id) => { objOffsets[id] = offset; pushStr(`${id} 0 obj\n`); };
+      const endObj = () => pushStr('\nendobj\n');
+
+      pushStr('%PDF-1.4\n%\xE2\xE3\xCF\xD3\n');
+      const n = pages.length;
+      const kidsRefs = [];
+      for (let i = 0; i < n; i++) kidsRefs.push(`${3 + i * 3} 0 R`);
+
+      startObj(1); pushStr('<< /Type /Catalog /Pages 2 0 R >>'); endObj();
+      startObj(2); pushStr(`<< /Type /Pages /Kids [${kidsRefs.join(' ')}] /Count ${n} >>`); endObj();
+
+      const A4_W = '595.28', A4_H = '841.89';
+      for (let i = 0; i < n; i++) {
+        const p = pages[i];
+        const pageId = 3 + i * 3, imgId = 4 + i * 3, contentId = 5 + i * 3;
+        const drawCmd = `q\n${A4_W} 0 0 ${A4_H} 0 0 cm\n/Im0 Do\nQ\n`;
+        startObj(pageId);
+        pushStr(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${A4_W} ${A4_H}] /Resources << /XObject << /Im0 ${imgId} 0 R >> >> /Contents ${contentId} 0 R >>`);
+        endObj();
+        startObj(imgId);
+        pushStr(`<< /Type /XObject /Subtype /Image /Width ${p.width} /Height ${p.height} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${p.bytes.length} >>\nstream\n`);
+        pushBytes(p.bytes);
+        pushStr('\nendstream');
+        endObj();
+        startObj(contentId);
+        pushStr(`<< /Length ${drawCmd.length} >>\nstream\n${drawCmd}endstream`);
+        endObj();
+      }
+
+      const totalObjs = 3 + n * 3;
+      const xrefOffset = offset;
+      pushStr(`xref\n0 ${totalObjs}\n0000000000 65535 f \n`);
+      for (let id = 1; id < totalObjs; id++) {
+        pushStr(`${String(objOffsets[id]).padStart(10, '0')} 00000 n \n`);
+      }
+      pushStr(`trailer\n<< /Size ${totalObjs} /Root 1 0 R >>\nstartxref\n${xrefOffset}\n%%EOF\n`);
+
+      const out = new Uint8Array(offset);
+      let cursor = 0;
+      for (let i = 0; i < chunks.length; i++) { out.set(chunks[i], cursor); cursor += chunks[i].length; }
+      return new Blob([out], { type: 'application/pdf' });
+    }
+
+    function pdfWrapLines(ctx, text, maxWidth) {
+      const lines = [];
+      const raw = String(text || '');
+      let line = '';
+      for (let i = 0; i < raw.length; i++) {
+        const ch = raw[i];
+        const test = line + ch;
+        if (ctx.measureText(test).width > maxWidth && line.length > 0) {
+          const lastSpace = line.lastIndexOf(' ');
+          if (/[A-Za-z]/.test(ch) && lastSpace > Math.floor(line.length * 0.55)) {
+            lines.push(line.slice(0, lastSpace));
+            line = line.slice(lastSpace + 1) + ch;
+          } else {
+            lines.push(line);
+            line = ch;
+          }
+        } else {
+          line = test;
+        }
+      }
+      if (line) lines.push(line);
+      return lines;
+    }
+
+    function pdfDrawRoundedRect(ctx, x, y, w, h, r) {
+      ctx.beginPath();
+      ctx.moveTo(x + r, y);
+      ctx.lineTo(x + w - r, y);
+      ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+      ctx.lineTo(x + w, y + h - r);
+      ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+      ctx.lineTo(x + r, y + h);
+      ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+      ctx.lineTo(x, y + r);
+      ctx.quadraticCurveTo(x, y, x + r, y);
+      ctx.closePath();
+    }
+
+    function dataUrlToUint8Array(dataUrl) {
+      const b64 = dataUrl.split(',')[1];
+      const bin = atob(b64);
+      const u8 = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+      return u8;
+    }
+
+    function exportWebMistakesPdf() {
+      const entries = Object.values(state.mistakes || {});
+      const items = entries.map(entry => {
+        const q = allQuestions.find(item => item.id === entry.id);
+        if (!q) return null;
+        const parts = q.sentence.split('______');
+        return {
+          id: q.id,
+          level: q.level,
+          masteryCount: entry.masteryCount || 0,
+          wrongChoice: entry.wrongChoice || '',
+          answer: q.answer,
+          before: parts[0] || '',
+          after: parts[1] || '',
+          translation: q.translation,
+          explanation: q.explanation
+        };
+      }).filter(Boolean);
+
+      if (!items.length) {
+        showToast('错题本还是空的哦，先做题积累错题再导出 A4 PDF！', '📕');
+        return;
+      }
+
+      const blank = document.body.classList.contains('print-blank-mode');
+      const A4_W = 1240, A4_H = 1754, MARGIN_X = 76, CONTENT_W = A4_W - MARGIN_X * 2;
+      const FONT_STACK = '"PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif';
+
+      const canvas = document.createElement('canvas');
+      canvas.width = A4_W;
+      canvas.height = A4_H;
+      const ctx = canvas.getContext('2d');
+
+      const measured = items.map((item, idx) => {
+        const sentText = blank
+          ? `${idx + 1}.  ${item.before}____________${item.after}`
+          : `${idx + 1}.  ${item.before}[ ${item.answer} ]${item.after}`;
+        ctx.font = `700 28px ${FONT_STACK}`;
+        const sentLines = pdfWrapLines(ctx, sentText, CONTENT_W - 48);
+        ctx.font = `400 23px ${FONT_STACK}`;
+        const cnLines = pdfWrapLines(ctx, `中文语境：${item.translation}`, CONTENT_W - 48);
+        let expLines = [];
+        if (!blank) {
+          ctx.font = `400 22px ${FONT_STACK}`;
+          expLines = pdfWrapLines(ctx, `考点解析：${item.explanation}`, CONTENT_W - 68);
+        }
+        let cardH = 54 + sentLines.length * 40 + 10 + cnLines.length * 34 + 22;
+        cardH += blank ? 46 : (42 + expLines.length * 32 + 30);
+        return { item, idx, sentLines, cnLines, expLines, cardH };
+      });
+
+      const pagesLayout = [];
+      let curPage = [], curY = 236;
+      const maxBottom = A4_H - 96;
+      for (const m of measured) {
+        if (curPage.length > 0 && curY + m.cardH > maxBottom) {
+          pagesLayout.push(curPage);
+          curPage = [];
+          curY = 196;
+        }
+        curPage.push(m);
+        curY += m.cardH + 22;
+      }
+      if (curPage.length > 0) pagesLayout.push(curPage);
+
+      const totalPages = pagesLayout.length;
+      const todayStr = TODAY_ISO;
+      const jpegPages = [];
+      const previewUrls = [];
+
+      for (let pIdx = 0; pIdx < totalPages; pIdx++) {
+        const cards = pagesLayout[pIdx];
+        const pageNum = pIdx + 1;
+        ctx.fillStyle = '#FFFFFF';
+        ctx.fillRect(0, 0, A4_W, A4_H);
+
+        ctx.fillStyle = '#1B4332';
+        ctx.font = `900 40px ${FONT_STACK}`;
+        ctx.fillText(blank ? '质树英语 · KET 错题默写卷（留空版）' : '质树英语 · KET 错题巩固单（带解析）', MARGIN_X, 92);
+        ctx.fillStyle = '#6B7280';
+        ctx.font = `400 22px ${FONT_STACK}`;
+        ctx.fillText('霜霜老师精编 · Cambridge A2 Key (KET) 语境强化训练', MARGIN_X, 130);
+
+        ctx.textAlign = 'right';
+        ctx.fillStyle = '#1F2937';
+        ctx.font = `700 24px ${FONT_STACK}`;
+        ctx.fillText(`学员：${state.studentName}    日期：${todayStr}`, A4_W - MARGIN_X, 92);
+        ctx.fillStyle = '#6B7280';
+        ctx.font = `400 22px ${FONT_STACK}`;
+        ctx.fillText(`共 ${items.length} 道错题  ·  第 ${pageNum} / ${totalPages} 页`, A4_W - MARGIN_X, 130);
+        ctx.textAlign = 'left';
+
+        ctx.fillStyle = '#1B4332';
+        ctx.fillRect(MARGIN_X, 154, CONTENT_W, 4);
+
+        let y = 180;
+        if (pageNum === 1 && blank) {
+          ctx.fillStyle = '#374151';
+          ctx.font = `700 23px ${FONT_STACK}`;
+          ctx.fillText(`默写得分：________ / ${items.length} 题       用时：________ 分钟       签字：______________`, MARGIN_X, y + 24);
+          y += 56;
+        } else if (pageNum === 1) {
+          y += 14;
+        }
+
+        for (const c of cards) {
+          const { item, sentLines, cnLines, expLines, cardH } = c;
+          pdfDrawRoundedRect(ctx, MARGIN_X, y, CONTENT_W, cardH, 18);
+          ctx.fillStyle = '#FFFFFF';
+          ctx.fill();
+          ctx.lineWidth = 2;
+          ctx.strokeStyle = '#CBD5E1';
+          ctx.stroke();
+
+          let cy = y + 36;
+          ctx.fillStyle = '#1B4332';
+          ctx.font = `700 21px ${FONT_STACK}`;
+          ctx.fillText(`Level ${item.level}  ·  掌握进度 ${item.masteryCount}/2`, MARGIN_X + 24, cy);
+          cy += 38;
+
+          ctx.fillStyle = '#111827';
+          ctx.font = `700 28px ${FONT_STACK}`;
+          for (const line of sentLines) { ctx.fillText(line, MARGIN_X + 24, cy); cy += 40; }
+          cy += 4;
+
+          ctx.fillStyle = '#4B5563';
+          ctx.font = `400 23px ${FONT_STACK}`;
+          for (const line of cnLines) { ctx.fillText(line, MARGIN_X + 24, cy); cy += 34; }
+
+          if (blank) {
+            cy += 14;
+            ctx.fillStyle = '#6B7280';
+            ctx.font = `400 22px ${FONT_STACK}`;
+            ctx.fillText('请拼写正确考纲词：____________________________', MARGIN_X + 24, cy);
+          } else {
+            cy += 10;
+            ctx.fillStyle = '#C86449';
+            ctx.font = `700 22px ${FONT_STACK}`;
+            ctx.fillText(`上次误选：${item.wrongChoice}`, MARGIN_X + 24, cy);
+            ctx.fillStyle = '#1B4332';
+            ctx.fillText(`考纲正解：${item.answer}`, MARGIN_X + 360, cy);
+            cy += 18;
+            const expBoxH = expLines.length * 32 + 22;
+            pdfDrawRoundedRect(ctx, MARGIN_X + 20, cy, CONTENT_W - 40, expBoxH, 12);
+            ctx.fillStyle = '#F8FAFC';
+            ctx.fill();
+            ctx.fillStyle = '#374151';
+            ctx.font = `400 22px ${FONT_STACK}`;
+            let ey = cy + 30;
+            for (const line of expLines) { ctx.fillText(line, MARGIN_X + 34, ey); ey += 32; }
+          }
+          y += cardH + 22;
+        }
+
+        ctx.fillStyle = '#9CA3AF';
+        ctx.font = `400 20px ${FONT_STACK}`;
+        ctx.textAlign = 'center';
+        ctx.fillText(`质树英语 · 霜霜老师 KET 每日打卡   |   第 ${pageNum} / ${totalPages} 页`, A4_W / 2, A4_H - 42);
+        ctx.textAlign = 'left';
+
+        const jpgDataUrl = canvas.toDataURL('image/jpeg', 0.90);
+        previewUrls.push(jpgDataUrl);
+        jpegPages.push({ bytes: dataUrlToUint8Array(jpgDataUrl), width: A4_W, height: A4_H });
+      }
+
+      if (lastGeneratedPdfUrl) {
+        try { URL.revokeObjectURL(lastGeneratedPdfUrl); } catch (e) {}
+      }
+      const pdfBlob = buildWebPdfFromJpegs(jpegPages);
+      lastGeneratedPdfUrl = URL.createObjectURL(pdfBlob);
+      const modeTag = blank ? '默写卷' : '解析单';
+      lastGeneratedPdfFilename = `质树英语_KET错题${modeTag}_${todayStr}.pdf`;
+
+      document.getElementById('pdf-export-meta').textContent = `${lastGeneratedPdfFilename}（共 ${totalPages} 页 · ${items.length} 道错题）`;
+      const container = document.getElementById('pdf-preview-pages');
+      container.innerHTML = previewUrls.map((src, i) => `
+        <div class="bg-white rounded-xl p-2 border border-gray-200 shadow-2xs">
+          <div class="text-[11px] font-bold text-muted mb-1.5 text-center">第 ${i + 1} / ${totalPages} 页（手机长按图片可保存/打印）</div>
+          <img src="${src}" alt="A4 错题卷第 ${i + 1} 页" class="w-full rounded-lg border border-gray-100" />
+        </div>
+      `).join('');
+      document.getElementById('pdf-export-modal').classList.remove('hidden');
+    }
+
+    function closePdfExportModal() {
+      document.getElementById('pdf-export-modal').classList.add('hidden');
+    }
+
+    function downloadGeneratedPdf() {
+      if (!lastGeneratedPdfUrl) return;
+      const a = document.createElement('a');
+      a.href = lastGeneratedPdfUrl;
+      a.download = lastGeneratedPdfFilename;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      showToast('已开始下载 A4 错题 PDF 文件！', '📄');
+    }
+
+    function triggerSystemPrintFromPdf() {
+      closePdfExportModal();
+      setTimeout(() => { window.print(); }, 180);
     }
 
     // =========================================================================
@@ -2132,7 +2549,9 @@
         speakBtn.title = `听 ${optWord} 发音`;
         speakBtn.onclick = (e) => {
           e.stopPropagation();
-          speakText(optWord, false, false);
+          const localPath = (optWord.toLowerCase() === q.answer.toLowerCase() && q.id >= 101 && q.id <= 3020)
+            ? `./audio/w_${q.id}.mp3` : '';
+          speakText(optWord, false, false, localPath);
         };
         speakBtn.className = 'w-12 sm:w-14 shrink-0 border-l border-gray-100 bg-ivory/60 hover:bg-amberwarm-light/70 active:bg-amberwarm-light text-muted hover:text-ink flex items-center justify-center text-sm transition-colors';
         speakBtn.innerHTML = '🔈';
@@ -2319,7 +2738,8 @@
 
       // 自动朗读完整句子
       if (state.autoSpeak) {
-        speakText(q.sentence.replace('______', q.answer), true, false);
+        const localPath = (q.id >= 101 && q.id <= 3020) ? `./audio/s_${q.id}.mp3` : '';
+        speakText(q.sentence.replace('______', q.answer), true, false, localPath);
       }
 
       // 首次达标触发庆祝弹窗
@@ -2441,9 +2861,11 @@
       const q = fcQueue[fcIndex];
       if (!q) return;
       if (fullSentence) {
-        speakText(q.sentence.replace('______', q.answer), false, true);
+        const localPath = (q.id >= 101 && q.id <= 3020) ? `./audio/s_${q.id}.mp3` : '';
+        speakText(q.sentence.replace('______', q.answer), false, true, localPath);
       } else {
-        speakText(q.answer, false, false);
+        const localPath = (q.id >= 101 && q.id <= 3020) ? `./audio/w_${q.id}.mp3` : '';
+        speakText(q.answer, false, false, localPath);
       }
     }
 
